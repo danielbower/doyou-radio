@@ -25,11 +25,15 @@ Click the banana in your menu bar, press Play, and see which show is on.
 
 ### Download
 
-<!-- TODO: only keep this section once there's a release to download. -->
+Works on Apple Silicon and Intel Macs.
 
-1. Download `DoYou-Radio.zip` from the [latest release](../../releases/latest) and unzip it.
+1. Download the `.zip` from the [latest release](../../releases/latest) and unzip it.
 2. Move **DoYou Radio** into your Applications folder.
-3. Open it. The first time, macOS will say it can't check the app for malicious software, because the app isn't notarized by Apple. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+3. Open it. The first time, macOS will warn that it can't check the app for malicious software, because the app isn't notarized by Apple. To open it anyway:
+   - **macOS 15 Sequoia or later:** click **Done**, go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, and confirm.
+   - **macOS 12 to 14:** Control-click the app, choose **Open**, then click **Open** again.
+
+   You only need to do this once.
 
 ### Build it yourself
 
@@ -47,6 +51,8 @@ Click the banana in your menu bar, press Play, and see which show is on.
    ```
 
 This builds `DoYou Radio.app`, copies it to `~/Applications` and opens it. Look for the banana in your menu bar.
+
+To make a release zip instead, run `bash build.sh --release`. It goes in `dist/`, and nothing is installed.
 
 ## Using it
 
