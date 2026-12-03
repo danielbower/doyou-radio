@@ -15,7 +15,7 @@ If it says Swift isn't installed, run `xcode-select --install`, accept the promp
 
 ## Using it
 
-- Click the radio icon for Play/Pause, the show that's on now, and volume.
+- Click the radio icon for Play/Pause and the show that's on now. Use your Mac's volume keys or Control Centre to change the volume.
 - The play/pause key on your keyboard works too, and it shows up in Control Centre's Now Playing.
 - If the stream drops, it reconnects by itself after a few seconds.
 - To start it when you log in: System Settings → General → Login Items → add `DoYou Radio`.

@@ -22,17 +22,8 @@ final class RadioController: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     private(set) var nowPlaying: String?
     var onChange: (() -> Void)?
 
-    var volume: Float {
-        get { player.volume }
-        set {
-            player.volume = newValue
-            UserDefaults.standard.set(newValue, forKey: "volume")
-        }
-    }
-
     override init() {
         super.init()
-        player.volume = (UserDefaults.standard.object(forKey: "volume") as? Float) ?? 0.8
 
         // If the stream drops or the server hangs up, try to reconnect.
         let names: [Notification.Name] = [
@@ -172,21 +163,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(playItem)
         menu.addItem(.separator())
 
-        let volumeLabel = NSMenuItem(title: "Volume", action: nil, keyEquivalent: "")
-        volumeLabel.isEnabled = false
-        menu.addItem(volumeLabel)
-
-        let slider = NSSlider(value: Double(radio.volume), minValue: 0, maxValue: 1,
-                              target: self, action: #selector(volumeChanged(_:)))
-        slider.isContinuous = true
-        slider.frame = NSRect(x: 20, y: 4, width: 180, height: 22)
-        let sliderView = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 30))
-        sliderView.addSubview(slider)
-        let volumeItem = NSMenuItem()
-        volumeItem.view = sliderView
-        menu.addItem(volumeItem)
-        menu.addItem(.separator())
-
         let siteItem = NSMenuItem(title: "Open doyou.world", action: #selector(openWebsite), keyEquivalent: "")
         siteItem.target = self
         menu.addItem(siteItem)
@@ -220,10 +196,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func togglePlay() { radio.toggle() }
-
-    @objc private func volumeChanged(_ sender: NSSlider) {
-        radio.volume = Float(sender.doubleValue)
-    }
 
     @objc private func openWebsite() { NSWorkspace.shared.open(websiteURL) }
 }
