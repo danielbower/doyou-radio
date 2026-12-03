@@ -29,4 +29,4 @@ rm -rf "$HOME/Applications/$APP"
 cp -R "$APP" "$HOME/Applications/"
 
 open "$HOME/Applications/$APP"
-echo "Done. Look for the radio icon in your menu bar."
+echo "Done. Look for the banana in your menu bar."

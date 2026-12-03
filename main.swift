@@ -10,16 +10,58 @@ import MediaPlayer
 let stationName = "Do!! You!!! Radio"
 let streamURL = URL(string: "https://doyouworld.out.airtime.pro/doyouworld_a")!
 let websiteURL = URL(string: "https://doyou.world")!
+// The station's schedule, used to show the current show in the menu. The stream itself doesn't carry show names.
+let scheduleURL = URL(string: "https://doyouworld.airtime.pro/api/live-info-v2")!
+
+// MARK: - Menu bar icon
+
+/// A banana drawn in code: an outline when paused, filled in when playing.
+/// It's a template image, so macOS colours it to match light or dark mode.
+func bananaIcon(filled: Bool) -> NSImage {
+    let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+        // The shape is drawn on a 24×24 grid, then scaled down to 18×18.
+        let scale = NSAffineTransform()
+        scale.scale(by: 18.0 / 24.0)
+        scale.concat()
+
+        let banana = NSBezierPath()
+        banana.move(to: NSPoint(x: 3, y: 13))
+        banana.curve(to: NSPoint(x: 20, y: 8),
+                     controlPoint1: NSPoint(x: 6, y: 20.5), controlPoint2: NSPoint(x: 16.5, y: 20))
+        banana.line(to: NSPoint(x: 21, y: 5.5))   // stem
+        banana.line(to: NSPoint(x: 19.5, y: 5))
+        banana.line(to: NSPoint(x: 18.7, y: 8.2))
+        banana.curve(to: NSPoint(x: 5, y: 10.5),
+                     controlPoint1: NSPoint(x: 15.5, y: 12), controlPoint2: NSPoint(x: 9, y: 13.5))
+        banana.close()
+
+        NSColor.black.set()
+        if filled {
+            banana.fill()
+        } else {
+            banana.lineWidth = 1.6
+            banana.lineJoinStyle = .round
+            banana.stroke()
+        }
+        return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = stationName
+    return image
+}
 
 // MARK: - The player
 
-final class RadioController: NSObject, AVPlayerItemMetadataOutputPushDelegate {
+final class RadioController: NSObject {
     private let player = AVPlayer()
     private var statusObservation: NSKeyValueObservation?
     private var retryWork: DispatchWorkItem?
+    private var scheduleTimer: Timer?
 
     private(set) var isPlaying = false
     private(set) var nowPlaying: String?
+    private(set) var showStarts: Date?
+    private(set) var showEnds: Date?
     var onChange: (() -> Void)?
 
     override init() {
@@ -43,9 +85,6 @@ final class RadioController: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         retryWork?.cancel()
 
         let item = AVPlayerItem(url: streamURL)
-        let metadata = AVPlayerItemMetadataOutput(identifiers: nil)
-        metadata.setDelegate(self, queue: .main)
-        item.add(metadata)
 
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             if item.status == .failed {
@@ -57,15 +96,20 @@ final class RadioController: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         player.play()
         isPlaying = true
         changed()
+        startScheduleUpdates()
     }
 
     func stop() {
         retryWork?.cancel()
+        scheduleTimer?.invalidate()
+        scheduleTimer = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         statusObservation = nil
         isPlaying = false
         nowPlaying = nil
+        showStarts = nil
+        showEnds = nil
         changed()
     }
 
@@ -91,20 +135,70 @@ final class RadioController: NSObject, AVPlayerItemMetadataOutputPushDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
     }
 
-    // The stream sends the current show name as metadata; show it in the menu.
-    func metadataOutput(_ output: AVPlayerItemMetadataOutput,
-                        didOutputTimedMetadataGroups groups: [AVTimedMetadataGroup],
-                        from track: AVPlayerItemTrack?) {
-        for group in groups {
-            for entry in group.items {
-                if let title = entry.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   !title.isEmpty {
-                    nowPlaying = title
-                    changed()
-                    return
-                }
-            }
+    // The current show: ask the station's schedule which show is on when you press Play,
+    // then again just after that show ends. Also check at least every 30 minutes,
+    // in case the schedule changes partway through a show.
+    private func startScheduleUpdates() {
+        guard scheduleTimer == nil else { return }
+        fetchCurrentShow()
+    }
+
+    private func checkSchedule(after seconds: TimeInterval) {
+        scheduleTimer?.invalidate()
+        let wait = min(max(seconds, 60), 30 * 60)
+        scheduleTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
+            self?.fetchCurrentShow()
         }
+    }
+
+    private func fetchCurrentShow() {
+        URLSession.shared.dataTask(with: scheduleURL) { [weak self] data, _, _ in
+            var show: String?
+            var starts: Date?
+            var ends: Date?
+            // If the schedule can't be reached, keep showing what we had and try again later.
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            // "current" is missing or empty between shows; then the menu says "Live".
+            if let current = (json?["shows"] as? [String: Any])?["current"] as? [String: Any] {
+                show = (current["name"] as? String).map(Self.cleanUp)
+                let timezone = (json?["station"] as? [String: Any])?["timezone"] as? String
+                starts = (current["starts"] as? String).flatMap { Self.parseTime($0, timezone: timezone) }
+                ends = (current["ends"] as? String).flatMap { Self.parseTime($0, timezone: timezone) }
+            }
+            DispatchQueue.main.async {
+                guard let self = self, self.isPlaying else { return }
+                if show?.isEmpty ?? false { show = nil }
+                if show == nil { starts = nil; ends = nil }
+                if json != nil,
+                   show != self.nowPlaying || starts != self.showStarts || ends != self.showEnds {
+                    self.nowPlaying = show
+                    self.showStarts = starts
+                    self.showEnds = ends
+                    self.changed()
+                }
+                // A few seconds' grace so the schedule has moved on to the next show.
+                let untilEnd = ends.map { $0.timeIntervalSinceNow + 10 } ?? .infinity
+                self.checkSchedule(after: untilEnd)
+            }
+        }.resume()
+    }
+
+    // The schedule gives times like "2026-12-03 14:00:00" in the station's own time zone.
+    private static func parseTime(_ text: String, timezone: String?) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        formatter.timeZone = TimeZone(identifier: timezone ?? "Europe/London")
+        return formatter.date(from: String(text.prefix(19)))
+    }
+
+    // Show names can arrive HTML-escaped, like "Bits &amp; Bobs".
+    private static func cleanUp(_ name: String) -> String {
+        var text = name
+        for (code, char) in [("&amp;", "&"), ("&#039;", "'"), ("&quot;", "\""), ("&lt;", "<"), ("&gt;", ">")] {
+            text = text.replacingOccurrences(of: code, with: char)
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // Keyboard play/pause key and Control Centre's Now Playing.
@@ -177,22 +271,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refresh() {
-        let symbol = radio.isPlaying ? "radio.fill" : "radio"
         if let button = statusItem.button {
-            if let image = NSImage(systemSymbolName: symbol, accessibilityDescription: stationName) {
-                image.isTemplate = true
-                button.image = image
-                button.title = ""
-            } else {
-                button.image = nil
-                button.title = "DY"
-            }
+            button.image = bananaIcon(filled: radio.isPlaying)
             button.toolTip = radio.isPlaying ? "\(stationName): \(radio.nowPlaying ?? "Live")" : stationName
         }
 
         playItem.title = radio.isPlaying ? "Pause" : "Play"
-        showItem.title = "On now: \(radio.nowPlaying ?? "Live")"
+        showItem.title = showTitle()
         showItem.isHidden = !radio.isPlaying
+    }
+
+    // The show's name and times, like "Soul Stew  12:00–14:00", in your own time zone
+    // and 12- or 24-hour style. Just "Live" when the schedule lists no show.
+    private func showTitle() -> String {
+        guard let name = radio.nowPlaying else { return "Live" }
+        guard let starts = radio.showStarts, let ends = radio.showEnds else { return name }
+        let time = DateFormatter()
+        time.setLocalizedDateFormatFromTemplate("jmm")
+        return "\(name)  \(time.string(from: starts))–\(time.string(from: ends))"
     }
 
     @objc private func togglePlay() { radio.toggle() }
