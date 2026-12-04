@@ -11,15 +11,15 @@ Click the banana in your menu bar, press Play, and see which show is on.
 ## What it does
 
 - Plays the live stream from your menu bar. There's no window and no Dock icon.
-- Shows the show that's on now and its times, like **Soul Stew  12:00–14:00**, taken from the station's schedule.
+- Displays the show that's on now and its run time.
 - Works with your keyboard's play/pause key and with Now Playing in Control Centre.
+- Uses your Mac's native volume controls.
 - Reconnects by itself if the stream drops.
-- Uses your Mac's own volume controls.
 
 ## Requirements
 
 - macOS 12 Monterey or later
-- To build it yourself: Apple's Command Line Tools (free, no Apple account needed)
+- Speakers... obviously
 
 ## Install
 
@@ -73,7 +73,7 @@ The app collects no data and makes no network requests other than the stream and
 
 ## Another station
 
-Stations on Airtime can work too. Change `stationName`, `streamURL`, `websiteURL` and `scheduleURL` at the top of `main.swift`, then run `bash build.sh` again.
+Other stations on the Airtime platform can work too. Change `stationName`, `streamURL`, `websiteURL` and `scheduleURL` at the top of `main.swift`, then run `bash build.sh` again.
 
 ## Licence
 
