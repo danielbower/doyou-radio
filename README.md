@@ -1,10 +1,10 @@
 # DoYou Radio
 
-A tiny menu bar app for macOS that plays [Do!! You!!! Radio](https://doyou.world), the independent station broadcasting live from London.
+A tiny menu bar app for macOS that plays [Do!!You!!! Radio](https://doyou.world), the independent station broadcasting live from London.
 
 Click the banana in your menu bar, press Play, and see which show is on.
 
-> **Unofficial.** This is a fan-made app. It isn't made by, affiliated with or endorsed by Do!! You!!! Radio. It plays the station's public stream; please support the station at [doyou.world](https://doyou.world).
+> **Unofficial.** This is a fan-made app. It isn't made by, affiliated with or endorsed by Do!!You!!! Radio. It plays the station's public stream; please support the station at [doyou.world](https://doyou.world).
 
 ![The DoYou Radio menu open from the banana in the macOS menu bar](https://danielbower.com/assets/img/doyou-radio-menu-bar.webp)
 
