@@ -6,7 +6,7 @@ Click the banana in your menu bar, press Play, and see which show is on.
 
 > **Unofficial.** This is a fan-made app. It isn't made by, affiliated with or endorsed by Do!! You!!! Radio. It plays the station's public stream; please support the station at [doyou.world](https://doyou.world).
 
-<!-- TODO: add a screenshot of the open menu, e.g. docs/screenshot.png -->
+![The DoYou Radio menu open from the banana in the macOS menu bar](https://danielbower.com/assets/img/doyou-radio-menu-bar.webp)
 
 ## What it does
 
